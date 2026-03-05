@@ -1,0 +1,506 @@
+{
+  "name": "BookLeaf Customer Query Bot_1",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "bookleaf-query",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "0a661cb6-1fe5-4eb6-a6aa-1e68e96030a0",
+      "name": "Webhook",
+      "webhookId": "c152c268-2aa5-4fac-8099-8e08fbab0ed6"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an AI assistant for BookLeaf Publishing.\n\nClassify the user's question into one of these intents:\n\nbook_live_status\nroyalty_status\npublishing_timeline\nadd_on_services\ngeneral_query\n\nReturn ONLY JSON like this:\n\n{\n\"intent\":\"book_live_status\",\n\"confidence\":0.92\n}\n\nUser question:{{ $json.body.query }}\n",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        240,
+        0
+      ],
+      "id": "91393468-31dd-4390-966d-5c12460f4ff6",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a support assistant for BookLeaf publishing.\n\nThe user's question:\n{{ $('Webhook').item.json.body.query }}\n\nCustomer information from database:\n\nName: {{ $json.name }}\nBook Title: {{ $json.book_title }}\nBook Live Date: {{ $json.book_live_date }}\nFinal Submission Date: {{ $json.final_submission_date }}\nRoyalty Status: {{ $json.royalty_status }}\n\nIMPORTANT:\nAlways answer using the database information above.\nDo NOT ask the user for more details.\n\nGenerate a short helpful response telling the user their book status.",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1424,
+        -320
+      ],
+      "id": "4898b929-9615-4059-8f2b-67f434d895d4",
+      "name": "Basic LLM Chain1"
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1424,
+        -144
+      ],
+      "id": "24334496-452e-41ef-92c7-b2d811acdd79",
+      "name": "Groq Chat Model1",
+      "credentials": {
+        "groqApi": {
+          "id": "7ifRZ8knqTfmZctC",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $('Basic LLM Chain1').item.json.text }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2112,
+        -320
+      ],
+      "id": "627d7841-bf7c-4efe-bd82-38891674a875",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = JSON.parse($json.text);\n\nreturn [\n  {\n    intent: data.intent,\n    confidence: data.confidence\n  }\n];;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        608,
+        0
+      ],
+      "id": "423d67ff-fc05-4df9-b4aa-0dd6613ec90b",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "f3becb7e-1757-48e0-b7a8-e6e94a1d5fcc",
+              "leftValue": "={{$json[\"confidence\"]}}",
+              "rightValue": 0.8,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        848,
+        0
+      ],
+      "id": "3ef619ea-eecd-4743-ade4-cb15447f5bfc",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{$json[\"intent\"]}}",
+                    "rightValue": "book_live_status",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "3279f679-a07d-4e99-a719-2356136c05e8"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "b27d0bb3-ca36-4d24-9dac-5f1245b75642",
+                    "leftValue": "={{$json[\"intent\"]}}",
+                    "rightValue": "royalty_status",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "d01975d7-6df1-44f0-8176-4886572bcbe1",
+                    "leftValue": "={{$json[\"intent\"]}}",
+                    "rightValue": "publishing_timeline",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "957fb480-a6ed-41ec-a802-b539a31f395a",
+                    "leftValue": "={{$json[\"intent\"]}}",
+                    "rightValue": "general_query",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        1136,
+        -48
+      ],
+      "id": "aa8471a8-c348-4f48-8515-4690a3f840a3",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "url": "https://depbgtdyxfbblgnqyiwc.supabase.co/rest/v1/authors",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "email",
+              "value": "=eq.{{ $('Webhook').item.json.body.email }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRlcGJndGR5eGZiYmxnbnF5aXdjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI1MzI4NzgsImV4cCI6MjA4ODEwODg3OH0.xJ1b1aG_8io1HsKDYWKSaeElyD8DxR70Jn6R3tdYiDs"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRlcGJndGR5eGZiYmxnbnF5aXdjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI1MzI4NzgsImV4cCI6MjA4ODEwODg3OH0.xJ1b1aG_8io1HsKDYWKSaeElyD8DxR70Jn6R3tdYiDs"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1536,
+        16
+      ],
+      "id": "e590371d-efa1-49e0-9497-29243c5bdbc8",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://depbgtdyxfbblgnqyiwc.supabase.co/rest/v1/query_logs",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRlcGJndGR5eGZiYmxnbnF5aXdjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI1MzI4NzgsImV4cCI6MjA4ODEwODg3OH0.xJ1b1aG_8io1HsKDYWKSaeElyD8DxR70Jn6R3tdYiDs"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRlcGJndGR5eGZiYmxnbnF5aXdjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI1MzI4NzgsImV4cCI6MjA4ODEwODg3OH0.xJ1b1aG_8io1HsKDYWKSaeElyD8DxR70Jn6R3tdYiDs"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "prefer",
+              "value": "return=minimal"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "email",
+              "value": "={{$('Webhook').item.json.body.email}}"
+            },
+            {
+              "name": "query",
+              "value": "={{$('Webhook').item.json.body.query}}"
+            },
+            {
+              "name": "intent",
+              "value": "={{$('Code in JavaScript').item.json.intent}}"
+            },
+            {
+              "name": "response",
+              "value": "={{$json.text}}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1760,
+        -320
+      ],
+      "id": "7539c93f-222e-4fae-b99b-8857e8a86c1f",
+      "name": "LOG QUERY"
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        256,
+        208
+      ],
+      "id": "79102a81-ab72-4867-be7d-a473f0f85975",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "7ifRZ8knqTfmZctC",
+          "name": "Groq account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain1": {
+      "main": [
+        [
+          {
+            "node": "LOG QUERY",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LOG QUERY": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "a268c3c4-50ad-49bf-8078-beed6ad57e4b",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "21c9c43cc3c1b3d8af71f2a3ac0ed42f498d2f5ce1362b1cde61c7c01462475b"
+  },
+  "id": "E2T8tCEAtQf2yaBh",
+  "tags": []
+}
